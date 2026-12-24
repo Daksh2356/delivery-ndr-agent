@@ -96,8 +96,9 @@ class TMS:
 
     def request(self, method, path, body=None, params=None, idem=None):
         url = self.base + path + ("?" + urllib.parse.urlencode(params) if params else "")
-        headers = {AUTH_HEADER: AUTH_PREFIX + self.key, "Content-Type": "application/json",
-                   "Accept": "application/json"}
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if self.key:
+            headers[AUTH_HEADER] = AUTH_PREFIX + self.key
         if idem:
             headers["Idempotency-Key"] = idem
         data = json.dumps(body).encode() if body is not None else None
@@ -160,6 +161,11 @@ class TMS:
         body = request_body(action, payload)
         key = idempotency_key(ndr["ndr_id"], action, body, ndr.get("seq", 0))
         return self.request("POST", path, body=body, idem=key)
+
+    def create_tenant(self, name):
+        """Sandbox only: returns a new API key."""
+        self.key = ""  # this call needs no auth
+        return self.request("POST", "/v1/sandbox/tenants", body={"name": name})
 
     def register_webhook(self, url):
         return self.request("POST", PATHS["webhooks"], body={"url": url},

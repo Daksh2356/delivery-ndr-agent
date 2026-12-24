@@ -117,8 +117,16 @@ class Handler(BaseHTTPRequestHandler):
             # JSON content type forces a CORS preflight, which blocks cross-site form posts
             if method == "POST" and self.headers.get("Content-Type", "").startswith("application/json"):
                 b = self.body()
+                if path == "/api/ops/newkey":
+                    return self.send(200, agent.tms_factory(None).create_tenant("ndr-agent"))
                 if path == "/api/ops/start":
-                    ndr = agent.tms_factory(None).find_ndr(b["awb"].strip())
+                    awb = str(b.get("awb", "")).strip()
+                    tms = agent.tms_factory(None)
+                    if awb:
+                        ndr = tms.find_ndr(awb)
+                    else:  # blank AWB: next open NDR not yet contacted
+                        known = {c["ndr_id"] for c in agent.convs.values()}
+                        ndr = next((e for e in tms.ndr_events(status="open") if e["ndr_id"] not in known), None)
                     if not ndr:
                         return self.send(404, {"error": "AWB not found"})
                     c, _ = agent.start(ndr)

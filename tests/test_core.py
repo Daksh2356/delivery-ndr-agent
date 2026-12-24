@@ -94,6 +94,9 @@ class Http(unittest.TestCase):
             post(url, {"text": "parso subah"})
             post(url, {"text": "haan sahi hai"})
             self.assertEqual(len(tms.writes), 1)
+            auth = {"Content-Type": "application/json", "Authorization": "Basic b3BzOnB3"}
+            req = urllib.request.Request(f"http://127.0.0.1:{s.server_port}/api/ops/start", b'{"awb":""}', auth)
+            self.assertTrue(json.load(opener.open(req))["id"])
             with self.assertRaises(urllib.error.HTTPError):
                 opener.open(f"http://127.0.0.1:{s.server_port}/api/ops/list")
         finally:

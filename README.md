@@ -7,7 +7,7 @@ Python standard library only. No LLM, so no customer data leaves the server and 
 ## Run
     EVAL_HOOKS=true OPS_PASSWORD=change-me TMS_API_KEY=your-key python -m app.server
 
-- `/` ops console (any username, password = `OPS_PASSWORD`)
+- `/` ops console (any username, password = `OPS_PASSWORD`); it can create a sandbox key and start a chat for the next open NDR
 - `/chat/{id}` customer web chat (link shown in the console)
 - `POST /api/eval/conversations`, `POST /api/eval/conversations/{id}/messages` (need `EVAL_HOOKS=true`)
 - `POST /webhooks/ndr` with `{"awb"}`; set `AUTO_POLL=true` to also poll
