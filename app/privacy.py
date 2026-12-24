@@ -11,4 +11,4 @@ def mask_phone(p):
 
 def phone_hash(p):
     digits = re.sub(r"\D", "", str(p or ""))[-10:]
-    return hashlib.sha256(digits.encode()).hexdigest() if digits else ""
+    return hashlib.sha256(digits.encode()).hexdigest() if len(digits) == 10 else ""

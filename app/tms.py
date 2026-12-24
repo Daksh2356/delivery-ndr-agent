@@ -2,7 +2,7 @@
 
 Paths and request bodies follow the sandbox docs.
 """
-import hashlib, json, logging, random, threading, time, urllib.error, urllib.parse, urllib.request
+import hashlib, http.client, json, logging, random, threading, time, urllib.error, urllib.parse, urllib.request
 from collections import deque
 
 from . import config
@@ -75,17 +75,54 @@ def request_body(action, payload):
 
 
 def rows_of(res):
-    """NDR list from a response, whatever the wrapper key is called."""
+    """NDR records from a response, whatever the wrapper is called."""
     if isinstance(res, list):
-        return res
+        return [r for r in res if isinstance(r, dict)]
+    if not isinstance(res, dict):
+        return []
     if "awb" in res:
         return [res]
     for value in res.values():
-        if isinstance(value, list):
-            return value
-        if isinstance(value, dict) and "awb" in value:
-            return [value]
+        rows = rows_of(value)
+        if rows and any("awb" in r or "ndr_id" in r or "shipment" in r for r in rows):
+            return rows
     return []
+
+
+def normalise(raw):
+    """One NDR shape for the agent, tolerating nested or renamed fields."""
+    ship = raw.get("shipment") if isinstance(raw.get("shipment"), dict) else {}
+    e = {**ship, **raw}
+
+    def pick(*names):
+        return next((e[n] for n in names if e.get(n) not in (None, "")), None)
+
+    cust = pick("customer", "consignee")
+    cust = dict(cust) if isinstance(cust, dict) else {}
+    cust.setdefault("phone", cust.get("mobile") or pick("phone", "customer_phone"))
+    cust.setdefault("preferred_language", cust.get("language") or pick("preferred_language", "language"))
+    addr = pick("address", "delivery_address") or cust.get("address")
+    if isinstance(addr, str):
+        addr = {"line1": addr}
+    brand = pick("brand", "brand_name")
+    if isinstance(brand, dict):
+        brand = brand.get("name")
+    awb = pick("awb", "awb_number")
+    return {"ndr_id": str(pick("ndr_id", "id") or awb), "awb": str(awb or ""),
+            "reason_code": str(pick("reason_code", "reason", "ndr_reason") or "CUSTOMER_NOT_REACHABLE").upper(),
+            "brand": str(brand or ""), "cod_amount": pick("cod_amount", "amount") or "",
+            "customer": cust, "address": addr if isinstance(addr, dict) else {}}
+
+
+def shape(value, key=""):
+    """Field names and types only, so it is safe to share (no customer data)."""
+    if isinstance(value, dict):
+        return {k: shape(v, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [shape(value[0], key)] if value else []
+    if ("reason" in key or "status" in key) and isinstance(value, str) and len(value) < 40:
+        return value
+    return type(value).__name__
 
 
 class TMS:
@@ -116,7 +153,7 @@ class TMS:
                 if e.code == 429:
                     wait = max(wait, float(e.headers.get("Retry-After") or 2))
                 status = e.code
-            except (urllib.error.URLError, OSError, ValueError) as e:
+            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
                 status = type(e).__name__
             log.warning("TMS %s %s failed (%s), attempt %d", method, path.split("?")[0], status, attempt + 1)
             if attempt < self.retries - 1:
@@ -132,7 +169,7 @@ class TMS:
                 params["status"] = status
             res = self.request("GET", PATHS["ndr"], params=params)
             rows = rows_of(res)
-            yield from rows
+            yield from map(normalise, rows)
             if isinstance(res, dict) and "next_page" in res:
                 nxt = res["next_page"]
                 page = (page + 1 if not str(nxt).isdigit() else int(nxt)) if nxt else None
@@ -146,7 +183,10 @@ class TMS:
             if e.status == 404:
                 return None
             raise
-        return next((e for e in rows_of(res) if e.get("awb") == awb), None)
+        return next((e for e in map(normalise, rows_of(res)) if e["awb"] == awb), None)
+
+    def inspect(self):
+        return shape(self.request("GET", PATHS["ndr"], params={"status": "open", "page": 1, "per_page": 1}))
 
     def pincode(self, pincode):
         """Details if serviceable, False if not, None if the TMS could not say."""

@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer
 
 from app import config, nlu, server
 from app.agent import Agent, IST
-from app.tms import RateLimiter, idempotency_key
+from app.tms import RateLimiter, idempotency_key, normalise, rows_of, shape
 from .mock_tms import MockTMS
 
 def ndr(i=1):
@@ -63,6 +63,21 @@ class Core(unittest.TestCase):
             a.handle(c["id"], "tomorrow " + slot)
             a.handle(c["id"], "yes")
         self.assertEqual([w[1]["slot"] for w in tms.writes], ["evening", "morning", "evening"])
+
+    def test_unexpected_ndr_shapes(self):
+        res = {"statuses": ["open"], "data": {"items": [{"id": 7, "reason_code": None, "brand": {"name": "Plum"},
+               "shipment": {"awb": "X1", "customer": {"mobile": "9000000002"}, "address": "12 MG Road"}}]}}
+        n = normalise(rows_of(res)[0])
+        self.assertEqual((n["awb"], n["brand"], n["address"]["line1"]), ("X1", "Plum", "12 MG Road"))
+        tms, a = make(p_fail=0)
+        self.assertTrue(a.start(n)[1])
+        self.assertNotIn("9000000002", json.dumps(shape(res)))
+
+    def test_missing_phone_opt_out_stays_local(self):
+        tms, a = make(p_fail=0, p_lost=0)
+        c, _ = a.start({**ndr(1), "customer": {}})
+        a.handle(c["id"], "STOP")
+        self.assertTrue(a.start({**ndr(2), "customer": {}})[1])
 
     def test_tricky_phrases(self):
         self.assertEqual(nlu.parse("please stop wasting my time")["intent"], "abuse")

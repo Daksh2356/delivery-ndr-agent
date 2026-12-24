@@ -1,5 +1,5 @@
 """HTTP server (standard library only): eval hooks, webhook, web chat, ops console."""
-import base64, hmac, json, logging, os, re, threading, time
+import base64, hmac, json, logging, os, re, threading, time, traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -60,8 +60,12 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError) as e:
             self.send(400, {"error": "bad request: " + type(e).__name__})
         except Exception as e:
-            log.error("unhandled %s", type(e).__name__)
-            self.send(500, {"error": "internal error"})
+            # exception type and code location only: messages could contain customer data
+            last = traceback.extract_tb(e.__traceback__)[-1]
+            where = f"{type(e).__name__} at {Path(last.filename).name}:{last.lineno}"
+            log.error("unhandled %s", where)
+            detail = ": " + where if path.startswith("/api/ops") and self.ops_ok() else ""
+            self.send(500, {"error": "internal error" + detail})
 
     def dispatch(self, method, path):
         if path == "/health":
@@ -119,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
                 b = self.body()
                 if path == "/api/ops/newkey":
                     return self.send(200, agent.tms_factory(None).create_tenant("ndr-agent"))
+                if path == "/api/ops/inspect":
+                    return self.send(200, agent.tms_factory(None).inspect())
                 if path == "/api/ops/start":
                     awb = str(b.get("awb", "")).strip()
                     tms = agent.tms_factory(None)

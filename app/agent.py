@@ -71,7 +71,7 @@ class Agent:
             c = {"id": cid, "ndr_id": ndr["ndr_id"], "awb": ndr["awb"], "brand": ndr.get("brand", ""),
                  "reason": ndr.get("reason_code", "CUSTOMER_NOT_REACHABLE"), "amount": ndr.get("cod_amount", ""),
                  "lang": cust.get("preferred_language") or "en", "phone": privacy.mask_phone(cust.get("phone")),
-                 "phone_hash": privacy.phone_hash(cust.get("phone")), "address": ndr.get("address") or {},
+                 "phone_hash": privacy.phone_hash(cust.get("phone")) or "awb:" + ndr["awb"], "address": ndr.get("address") or {},
                  "status": "contacted", "outcome": None, "pending": None, "draft": {}, "unknown": 0,
                  "reminded": False, "messages": [], "timeline": [], "created": time.time(), "updated": time.time(),
                  "resolved_at": None, "failed_write": None, "seq": 0}
