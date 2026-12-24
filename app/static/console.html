@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NDR ops console</title>
+<style>body{margin:0;font-family:system-ui;background:#f5f6f8;color:#111;padding:14px}.k{display:inline-block;background:#fff;border:1px solid #ddd;border-radius:8px;padding:8px 14px;margin:0 6px 6px 0}.k b{display:block;font-size:20px}
+.r{background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px;margin:6px 0;cursor:pointer}select,input,button{padding:8px;font-size:15px;margin:2px}#d{background:#fff;border:1px solid #888;border-radius:8px;padding:12px;display:none}small{color:#666}</style>
+<h2>Dellivery NDR console</h2><div id="k"></div>
+<div><input id="awb" placeholder="AWB"><button onclick="start()">Start conversation</button></div>
+<div><select id="fs"><option value="">all status</option><option>contacted</option><option>in_progress</option><option>resolved</option><option>needs_ops</option><option>human</option><option>opted_out</option></select>
+<select id="fr"><option value="">all reasons</option><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>COD_NOT_READY</option><option>CUSTOMER_REFUSED</option><option>FUTURE_DELIVERY_REQUESTED</option></select></div>
+<div id="d"></div><div id="l"></div>
+<script>
+let data={conversations:[],metrics:{}},sel;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e};
+const post=async(u,b)=>{const r=await fetch('/api/ops/'+u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)alert(j.error);await load();return j};
+async function load(){data=await(await fetch('/api/ops/list')).json();draw()}
+function start(){post('start',{awb:awb.value}).then(j=>{sel=j.id;draw()})}
+function draw(){k.replaceChildren(...Object.entries(data.metrics).map(([a,b])=>{const e=el('span',a.replaceAll('_',' '),'k');e.prepend(el('b',String(b)));return e}));
+l.replaceChildren(...data.conversations.filter(c=>(!fs.value||c.status===fs.value)&&(!fr.value||c.reason===fr.value)).map(c=>{const e=el('div',c.awb+' · '+c.brand+' · '+c.status+(c.outcome?' · '+c.outcome:''),'r');e.append(el('br'),el('small',c.reason+' · '+c.phone+' · '+c.lang));e.onclick=()=>{sel=c.id;d.replaceChildren();draw();scrollTo(0,0)};return e}));
+const c=data.conversations.find(x=>x.id===sel);if(!c)return;const typed=document.getElementById('o')?.value||'';d.style.display='block';
+const link=el('a','Open customer chat');link.href='/chat/'+c.id;link.target='_blank';
+const box=el('input');box.id='o';box.value=typed;box.placeholder='Reply as ops';const send=el('button','Send');send.onclick=()=>{const t=box.value;box.value='';post('send',{id:c.id,text:t})};const take=el('button','Take over');take.onclick=()=>post('takeover',{id:c.id});
+d.replaceChildren(el('h3',c.awb+' ('+c.status+')'),link,el('h4','Conversation'),...c.messages.map(m=>el('p',m.from+': '+m.text)),box,send,take,el('h4','Timeline'),...c.timeline.map(t=>el('p',t.at.slice(0,16).replace('T',' ')+'  '+t.event)))}
+fs.onchange=fr.onchange=draw;load();setInterval(()=>{if(document.activeElement?.id!=='o')load()},5000);
+</script>

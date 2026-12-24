@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: dellivery-ndr-agent
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.server
+    healthCheckPath: /health
+    envVars:
+      - key: EVAL_HOOKS
+        value: "true"
+      - key: TMS_API_KEY
+        sync: false
+      - key: OPS_PASSWORD
+        sync: false

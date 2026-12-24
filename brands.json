@@ -1,0 +1,23 @@
+{
+  "default": {
+    "languages": [
+      "en",
+      "hinglish",
+      "hi",
+      "ta"
+    ],
+    "allowed_actions": [
+      "reattempt",
+      "address_update",
+      "prepaid",
+      "rto"
+    ]
+  },
+  "Lenskart Lite": {
+    "allowed_actions": [
+      "reattempt",
+      "address_update",
+      "rto"
+    ]
+  }
+}

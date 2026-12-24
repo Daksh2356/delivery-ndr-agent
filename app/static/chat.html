@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery chat</title>
+<style>body{margin:0;font-family:system-ui;background:#ece5dd;display:flex;flex-direction:column;height:100dvh}header{background:#075e54;color:#fff;padding:14px}
+#m{flex:1;overflow:auto;padding:12px}.b{max-width:80%;padding:8px 12px;margin:6px 0;border-radius:10px;background:#fff;white-space:pre-wrap}.customer{margin-left:auto;background:#dcf8c6}
+form{display:flex;gap:8px;padding:8px}input{flex:1;padding:12px;border-radius:20px;border:0;font-size:16px}button{border:0;border-radius:20px;background:#075e54;color:#fff;padding:0 18px}</style>
+<header id="h">Delivery support</header><div id="m"></div><form><input id="t" placeholder="Message" autocomplete="off"><button>Send</button></form>
+<script>
+const id=location.pathname.split('/').pop();let n=-1;
+async function load(text){const r=await fetch('/api/chat/'+id+(text?'/messages':''),text?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}:{});
+const d=await r.json();if(!d.messages||d.messages.length===n)return;n=d.messages.length;h.textContent=d.brand+' delivery';m.replaceChildren(...d.messages.map(x=>{const e=document.createElement('div');e.className='b '+x.from;e.textContent=x.text;return e}));m.scrollTop=m.scrollHeight}
+document.forms[0].onsubmit=e=>{e.preventDefault();const v=t.value.trim();if(v){t.value='';load(v)}};load();setInterval(load,4000);
+</script>
